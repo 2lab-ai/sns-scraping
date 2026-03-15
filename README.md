@@ -1,18 +1,18 @@
 # sns-scraping
 
-Claude Code skill for scraping Twitter/X timelines and reconstructing threads.
+Claude Code skill for scraping Twitter/X and Threads timelines and reconstructing threads.
 
 ## What it does
 
-Given a Twitter username and date range, this skill:
+Given a Twitter/X or Threads username and date range, this skill:
 
-1. **Scrolls** the profile page to collect visible tweets
-2. **Searches** Google for tweet IDs not shown on the profile
-3. **Fetches** individual tweet pages for full text
+1. **Scrolls** the profile page to collect visible post IDs
+2. **Searches** Google for IDs not shown on the profile (Twitter only)
+3. **Fetches** individual post pages for full text
 4. **Reconstructs** threads (self-reply chains → 1/N, 2/N labels)
 5. **Presents** everything organized by date
 
-Works **without Twitter login** using headless Chromium (patchright/playwright).
+Works **without login** using headless Chromium (patchright/playwright).
 
 ## As a Claude Code Skill
 
@@ -23,6 +23,7 @@ claude install-skill https://github.com/2lab-ai/sns-scraping
 Then just ask:
 - "카파시 트위터 최근 1개월 긁어줘"
 - "Scrape @elonmusk's last week of tweets"
+- "쓰레드에서 @zhugehyuk 3개월치 긁어줘"
 - "Find Karpathy's autoresearch thread"
 
 ## Prerequisites
@@ -52,9 +53,7 @@ export LD_LIBRARY_PATH="$HOME/.local/lib/chromium-deps/usr/lib/x86_64-linux-gnu:
 
 ## Scripts
 
-### `scripts/twitter_scrape.py`
-
-Main scraper script with CLI interface:
+### `scripts/twitter_scrape.py` — Twitter/X
 
 ```bash
 export LD_LIBRARY_PATH="$HOME/.local/lib/chromium-deps/usr/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
@@ -64,31 +63,43 @@ export LD_LIBRARY_PATH="$HOME/.local/lib/chromium-deps/usr/lib/x86_64-linux-gnu:
   --markdown timeline.md
 ```
 
-Options:
-- `--days N` — Look back N days (default: 30)
+### `scripts/threads_scrape.py` — Threads
+
+```bash
+export LD_LIBRARY_PATH="$HOME/.local/lib/chromium-deps/usr/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
+~/.scrapling-venv/bin/python3 scripts/threads_scrape.py zhugehyuk \
+  --days 90 \
+  --output posts.json \
+  --markdown timeline.md
+```
+
+### Options (both scripts)
+
+- `--days N` — Look back N days (Twitter default: 30, Threads default: 90)
 - `--output FILE` — Save results as JSON
 - `--markdown FILE` — Save results as Markdown
-- `--extra-ids ID1 ID2...` — Additional tweet IDs to fetch
-- `--skip-profile` — Skip Phase 1 profile scrolling
+- `--extra-ids ID1 ID2...` — Additional post IDs to fetch
 
 ## Structure
 
 ```
 sns-scraping/
-├── SKILL.md              # Skill definition (Anthropic skill-creator format)
-├── README.md             # This file
+├── SKILL.md               # Skill definition (Anthropic skill-creator format)
+├── README.md              # This file
 ├── references/
-│   └── twitter.md        # Twitter/X scraping playbook & DOM patterns
+│   ├── twitter.md         # Twitter/X scraping playbook & DOM patterns
+│   └── threads.md         # Threads scraping playbook & DOM patterns
 ├── scripts/
-│   └── twitter_scrape.py # Main scraper script
+│   ├── twitter_scrape.py  # Twitter/X scraper
+│   └── threads_scrape.py  # Threads scraper
 ├── evals/
-│   └── evals.json        # Test cases
+│   └── evals.json         # Test cases
 └── .gitignore
 ```
 
-## How it works (3-Phase Strategy)
+## How it works
 
-Twitter aggressively blocks bots. A single approach never gets everything.
+### Twitter/X (3-Phase Strategy)
 
 | Phase | Method | Gets you |
 |-------|--------|----------|
@@ -96,7 +107,16 @@ Twitter aggressively blocks bots. A single approach never gets everything.
 | 2 | Google `site:x.com/user/status` search | Tweet IDs hidden from non-logged-in profile |
 | 3 | Individual tweet page visit | Full text for each tweet |
 
-**Key insight:** Twitter's non-logged-in profile shows limited, non-chronological tweets. But individual tweet pages (`/status/ID`) show full text without login. Google indexes tweets that the profile page hides. Combining all three gives comprehensive coverage.
+**Key insight:** Twitter's non-logged-in profile shows limited, non-chronological tweets. But individual tweet pages (`/status/ID`) show full text without login. Google indexes tweets that the profile page hides.
+
+### Threads (2-Phase Strategy)
+
+| Phase | Method | Gets you |
+|-------|--------|----------|
+| 1 | Profile page scroll | 30-40 post IDs (chronological) |
+| 2 | Individual post page visit | Full text via `og:description` meta tag |
+
+**Key insight:** Threads has no login wall but limits scroll depth to ~30-40 posts. Individual post pages reliably serve full text in the `og:description` meta tag. Thread detection uses 2-minute temporal proximity grouping.
 
 ## License
 

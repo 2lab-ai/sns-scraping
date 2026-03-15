@@ -19,5 +19,19 @@
     "prompt": "Quick scan @karpathy's Twitter profile and show what's visible",
     "expected_behavior": "Should collect 30-100 tweets from profile page scroll, including popular older tweets",
     "verification": "Output includes tweet text, dates, and URLs"
+  },
+  {
+    "id": "threads-zhugehyuk-3months",
+    "description": "Scrape @zhugehyuk's Threads posts for last 3 months with thread reconstruction",
+    "prompt": "쓰레드에서 @zhugehyuk 3개월치 글 긁어서 날짜별로 정리해줘. 스레드 연결도 해줘.",
+    "expected_behavior": "Should collect 20+ posts, identify MiroFish thread (4 posts), mRNA vaccine thread (4 posts), present by date",
+    "verification": "Contains dates, full post texts from og:description, thread labels for multi-part posts"
+  },
+  {
+    "id": "threads-profile-basic",
+    "description": "Basic Threads profile scrape",
+    "prompt": "Quick scan @zhugehyuk's Threads profile and list all visible posts",
+    "expected_behavior": "Should collect 20-40 post IDs from profile scroll, fetch text for each",
+    "verification": "Output includes post text, dates, and URLs"
   }
 ]

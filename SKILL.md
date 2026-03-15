@@ -1,20 +1,21 @@
 ---
 name: sns-scrape
 description: >
-  SNS/Twitter thread scraping and timeline extraction skill.
+  SNS thread scraping and timeline extraction skill for Twitter/X and Threads.
   Use this skill when the user wants to scrape someone's Twitter/X timeline,
-  collect tweets from a specific period, reconstruct threads (1/N, 2/N style),
-  search for a person's recent posts on social media, or extract and organize
-  social media content by date. Also trigger when the user mentions
-  "트위터 긁어", "트윗 모아", "타임라인", "스레드 정리",
-  or any task involving fetching tweets, threads, or social media posts.
+  Threads posts, collect posts from a specific period, reconstruct threads
+  (1/N, 2/N style), search for a person's recent posts on social media,
+  or extract and organize social media content by date. Also trigger when
+  the user mentions "트위터 긁어", "트윗 모아", "타임라인", "스레드 정리",
+  "쓰레드 긁어", "threads.com", or any task involving fetching tweets,
+  threads posts, or social media content.
 ---
 
 # SNS Thread Scraping Skill
 
 ## Overview
 
-Scrape Twitter/X profiles to collect tweets over a specified time range, reconstruct threads, and present them organized by date. Works **without login** using a multi-strategy approach.
+Scrape Twitter/X and Threads profiles to collect posts over a specified time range, reconstruct threads, and present them organized by date. Works **without login** using a multi-strategy approach.
 
 ## Prerequisites
 
@@ -197,11 +198,52 @@ Present results as:
 > Final tweet...
 ```
 
+## Threads (threads.com) Support
+
+### Strategy: 2-Phase Collection
+
+Threads has simpler anti-bot than Twitter. No Google search phase needed.
+
+```
+1. IDENTIFY: username, date range
+2. PHASE 1: Scroll profile → collect post IDs (/@username/post/SHORTCODE)
+3. PHASE 2: Visit each post page → extract text from og:description meta tag
+4. FILTER: Apply date range
+5. THREADS: Group posts within 2-min windows as thread chains
+6. FORMAT: Present by date with 1/N labels
+```
+
+### Threads Text Extraction
+
+**Use og:description meta tag** (most reliable on individual post pages):
+
+```python
+meta_desc = re.search(
+    r'<meta[^>]*property="og:description"[^>]*content="([^"]*)"',
+    html
+)
+text = meta_desc.group(1) if meta_desc else ""
+```
+
+### Threads-Specific Notes
+
+- No login wall, but scroll depth limited to ~30-40 posts
+- Use `wait_until="domcontentloaded"` (not `networkidle`) — Threads is slow to hydrate
+- Add 4-5s explicit sleep after page load
+- Post shortcodes are Base64-like strings (e.g., `DV5GQKXiSLn`)
+- Thread detection: posts by same user within 2 minutes are grouped
+- Google indexing of Threads is poor — can't rely on search for discovery
+
+### See Also
+
+- `references/threads.md` — Full Threads DOM patterns and extraction guide
+- `scripts/threads_scrape.py` — CLI scraper for Threads
+
 ## Supported Platforms
 
 | Platform | Status | Strategy |
 |----------|--------|----------|
 | Twitter/X | ✅ Full support | Profile scroll + Google search + Individual fetch |
+| Threads | ✅ Full support | Profile scroll + Individual fetch (og:description) |
 | Instagram | 🚧 Planned | Login required for most content |
-| Threads | 🚧 Planned | Similar to Twitter approach |
 | Bluesky | 🚧 Planned | Open API available |
